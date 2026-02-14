@@ -11,9 +11,9 @@ Assistant Export is a RAG-based (Retrieval-Augmented Generation) chatbot that an
                          │          Frontend (SPA)          │
                          │    HTML/CSS/JS — Chat Interface  │
                          └──────────────┬──────────────────┘
-                                        │ HTTP/WebSocket
+                                        │ HTTP
                          ┌──────────────▼──────────────────┐
-                         │        FastAPI Backend           │
+                         │     Hono Backend (Bun runtime)   │
                          │                                  │
                          │  ┌───────────┐  ┌────────────┐  │
                          │  │ Chat API  │  │ Ingest API │  │
@@ -22,7 +22,7 @@ Assistant Export is a RAG-based (Retrieval-Augmented Generation) chatbot that an
                          │  ┌─────▼──────────────▼──────┐  │
                          │  │      RAG Engine            │  │
                          │  │  - Query embedding         │  │
-                         │  │  - Similarity search       │  │
+                         │  │  - Cosine similarity       │  │
                          │  │  - Context assembly        │  │
                          │  └─────┬─────────────────────┘  │
                          │        │                         │
@@ -31,7 +31,7 @@ Assistant Export is a RAG-based (Retrieval-Augmented Generation) chatbot that an
                     ┌─────────────┼─────────────┐
                     │             │              │
              ┌──────▼─────┐ ┌────▼────┐ ┌──────▼──────┐
-             │  ChromaDB   │ │ SQLite  │ │ Claude API  │
+             │   SQLite    │ │ SQLite  │ │ Claude API  │
              │ (vectors)   │ │ (hist.) │ │ (generation)│
              └─────────────┘ └─────────┘ └─────────────┘
 ```
@@ -39,14 +39,14 @@ Assistant Export is a RAG-based (Retrieval-Augmented Generation) chatbot that an
 ## Components
 
 ### 1. Frontend
-- Vanilla HTML/CSS/JS chat interface
-- Sends user messages to `/api/chat`
+- Vanilla HTML/CSS/JS chat interface (unchanged from v1)
+- Sends user messages to `POST /api/chat`
 - Renders assistant responses with source citations
 - Maintains conversation context via session ID
 
-### 2. FastAPI Backend
+### 2. Hono Backend (Bun)
 
-#### Chat API (`/api/chat`)
+#### Chat API (`POST /api/chat`)
 - Receives user message + session ID
 - Calls RAG engine to retrieve relevant document chunks
 - Builds prompt with context + conversation history
@@ -54,22 +54,21 @@ Assistant Export is a RAG-based (Retrieval-Augmented Generation) chatbot that an
 - Stores message pair in SQLite
 - Returns response with sources
 
-#### Ingest API (`/api/ingest`)
-- Accepts document uploads (PDF, HTML, text)
-- Triggers the ingestion pipeline
+#### Ingest API (`POST /api/ingest`)
+- Accepts document content as JSON
+- Chunks text, generates embeddings, stores in SQLite
 
 ### 3. RAG Engine
-- **Embedding**: Sentence Transformers (`all-MiniLM-L6-v2`) — runs locally, no API cost
-- **Vector store**: ChromaDB (local, file-based)
+- **Embedding**: Pluggable (placeholder in v1; swap in OpenAI, Voyage, or local ONNX)
+- **Vector store**: SQLite — embeddings stored as BLOB columns, cosine similarity computed in JS
 - **Retrieval**: Top-k similarity search (k=5 by default)
 - **Context assembly**: Retrieved chunks formatted with source metadata
 
-### 4. Document Ingestion Pipeline
-1. **Scraper**: Fetches pages from known export resource sites
-2. **Parser**: Extracts clean text from HTML/PDF
-3. **Chunker**: Splits into ~500 token chunks with overlap
-4. **Embedder**: Generates embeddings via Sentence Transformers
-5. **Indexer**: Stores chunks + embeddings in ChromaDB
+### 4. Document Ingestion
+1. **Input**: raw text via API or CLI
+2. **Chunker**: Splits into ~500-token chunks with overlap
+3. **Embedder**: Generates embeddings
+4. **Storage**: Inserts chunks + embeddings into SQLite `documents` table
 
 ### 5. Data Sources (v1)
 - [douanes.gouv.fr](https://www.douanes.gouv.fr) — Customs procedures
@@ -81,17 +80,20 @@ Assistant Export is a RAG-based (Retrieval-Augmented Generation) chatbot that an
 
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
-| LLM | Claude (Anthropic) | Best French language support, long context, reliable |
-| Embeddings | Local Sentence Transformers | Free, fast, good enough for French text |
-| Vector DB | ChromaDB | Simple, no infra needed, Python-native |
+| Runtime | Bun | Fast, built-in TS support, single binary |
+| Framework | Hono | Lightweight, fast, works great on Bun |
+| LLM | Claude (Anthropic) | Best French language support, long context |
+| Vector DB | SQLite + BLOB | Zero infra, no native deps beyond better-sqlite3 |
 | DB | SQLite | Zero config, sufficient for v1 |
 | Frontend | Vanilla JS | No build step, fast to iterate, embed anywhere |
 
 ## Future Considerations (v2+)
-- **Streaming responses** via SSE/WebSocket
+- **Real embedding model** (OpenAI, Voyage AI, or local ONNX via @xenova/transformers)
+- **Streaming responses** via SSE
+- **Web scraper** for automated ingestion from public export sites
 - **Multi-tenant** support for different regions/institutions
 - **Admin dashboard** for document management
-- **Postgres** migration for production scale
+- **Postgres + pgvector** migration for production scale
 - **Authentication** for institutional deployments
 - **Multilingual** support (EN, DE, ES for trade partners)
 - **Export procedure wizard** — guided step-by-step flows
