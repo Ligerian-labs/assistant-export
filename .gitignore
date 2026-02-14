@@ -1,14 +1,7 @@
-__pycache__/
-*.py[cod]
-*.egg-info/
+node_modules/
 dist/
-.venv/
-venv/
 .env
 *.db
-chroma_data/
 data/sources/*.pdf
 data/sources/*.html
-.pytest_cache/
-.coverage
-htmlcov/
+bun.lockb

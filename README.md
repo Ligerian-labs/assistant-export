@@ -1,122 +1,74 @@
 # 🌍 Assistant Export
 
-**AI-powered export assistant for French SMEs (PMEs)**
+AI-powered export assistant for French SMEs — answers questions about export procedures, customs, and regulations using RAG + Claude.
 
-An open-source chatbot that helps French businesses navigate international export procedures — documents, customs, country-specific regulations, and more.
+## Stack
 
-> Inspired by the Région Pays de la Loire's "Mon assistant export" initiative. Built by [Ligerian Labs](https://ligerianlabs.fr).
+| Layer | Technology |
+|-------|-----------|
+| Runtime | [Bun](https://bun.sh) |
+| Backend | [Hono](https://hono.dev) (TypeScript) |
+| LLM | Claude (Anthropic SDK) |
+| Vector store | SQLite (embeddings as BLOBs + cosine similarity in JS) |
+| Chat history | SQLite |
+| Frontend | Vanilla HTML / CSS / JS |
 
-## ✨ Features (v1)
-
-- 💬 **Conversational AI** — Ask questions in natural French about export formalities
-- 📚 **RAG-powered answers** — Responses grounded in official documentation (douanes, Business France, CCI)
-- 🔗 **Sourced responses** — Every answer cites its sources
-- 🗂️ **Document ingestion** — Pipeline to ingest and index public export guides
-- 💾 **Conversation history** — Persistent chat sessions
-
-## 🏗️ Architecture
-
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full system design.
-
-```
-┌─────────────┐     ┌──────────────┐     ┌─────────────┐
-│  Chat UI    │────▶│  FastAPI      │────▶│  Claude API │
-│  (HTML/JS)  │◀────│  Backend      │◀────│  (Anthropic)│
-└─────────────┘     └──────┬───────┘     └─────────────┘
-                           │
-                    ┌──────▼───────┐
-                    │  ChromaDB    │
-                    │  (Vector DB) │
-                    └──────────────┘
-```
-
-## 🛠️ Stack
-
-| Component | Technology |
-|-----------|-----------|
-| Backend | Python 3.12 + FastAPI |
-| LLM | Claude (Anthropic API) |
-| Vector DB | ChromaDB |
-| Embeddings | Sentence Transformers (all-MiniLM-L6-v2) |
-| Frontend | Vanilla HTML/CSS/JS |
-| Database | SQLite (conversation history) |
-| Document ingestion | Python scripts + BeautifulSoup |
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Python 3.12+
-- An [Anthropic API key](https://console.anthropic.com/)
-
-### Installation
+## Quick Start
 
 ```bash
-git clone https://github.com/Ligerian-labs/assistant-export.git
-cd assistant-export
-
-# Create virtual environment
-python -m venv .venv
-source .venv/bin/activate
-
 # Install dependencies
-pip install -r requirements.txt
+bun install
 
-# Configure
+# Copy and fill in your API key
 cp .env.example .env
-# Edit .env with your ANTHROPIC_API_KEY
 
-# Ingest sample documents
-python -m app.ingest
+# Run dev server (with hot reload)
+bun run dev
 
-# Run the server
-uvicorn app.main:app --reload
+# Open http://localhost:3000
 ```
 
-Open http://localhost:8000 in your browser.
+## Ingest Documents
 
-## 📁 Project Structure
+```bash
+# Via API
+curl -X POST http://localhost:3000/api/ingest \
+  -H 'Content-Type: application/json' \
+  -d '{"content":"...", "source":"douanes.gouv.fr", "title":"Procédures export", "url":"https://..."}'
 
-```
-assistant-export/
-├── app/
-│   ├── main.py              # FastAPI entrypoint
-│   ├── api/
-│   │   └── chat.py          # Chat API routes
-│   ├── core/
-│   │   ├── config.py        # Settings
-│   │   ├── llm.py           # Claude client
-│   │   └── rag.py           # RAG retrieval logic
-│   ├── db/
-│   │   └── models.py        # SQLite models
-│   ├── ingest/
-│   │   ├── __init__.py
-│   │   ├── scraper.py       # Web scraper for public docs
-│   │   └── loader.py        # Document chunking & embedding
-│   └── __init__.py
-├── frontend/
-│   ├── index.html
-│   ├── style.css
-│   └── app.js
-├── data/
-│   └── sources/             # Raw documents for ingestion
-├── tests/
-├── .env.example
-├── .gitignore
-├── LICENSE
-├── README.md
-├── ARCHITECTURE.md
-└── requirements.txt
+# Via CLI
+bun run ingest path/to/document.txt --source douanes --url https://...
 ```
 
-## 🤝 Contributing
+## Project Structure
 
-Contributions welcome! Please open an issue first to discuss what you'd like to change.
+```
+src/
+├── index.ts              # Hono server entrypoint
+├── config.ts             # Environment config
+├── api/
+│   ├── chat.ts           # POST /api/chat
+│   └── ingest.ts         # POST /api/ingest
+├── core/
+│   ├── llm.ts            # Claude client
+│   ├── rag.ts            # Retrieval logic
+│   └── embeddings.ts     # Embedding + cosine similarity
+├── db/
+│   └── index.ts          # SQLite schema & helpers
+└── ingest/
+    └── cli.ts            # CLI ingestion tool
+frontend/
+├── index.html
+├── app.js
+└── style.css
+```
 
-## 📄 License
+## Testing
 
-[MIT](./LICENSE)
+```bash
+bun test
+```
 
----
+## License
 
-Built with ❤️ by [Ligerian Labs](https://ligerianlabs.fr) in Pays de la Loire, France.
+MIT
