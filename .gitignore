@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+.venv/
+venv/
+.env
+*.db
+chroma_data/
+data/sources/*.pdf
+data/sources/*.html
+.pytest_cache/
+.coverage
+htmlcov/
